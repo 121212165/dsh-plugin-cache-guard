@@ -118,6 +118,7 @@ export function apply(ctx: Context, config: Config): void {
     const key = String((session as { id?: unknown }).id ?? '');
     pointsBySession.delete(key);
     announced.delete(key);
+    pendingAdvice.delete(key);
   });
 
   ctx.commands.register({

@@ -76,6 +76,9 @@ test('a provider that reports no cache is not accused of rewriting', () => {
   const health = analyze(turns, DEFAULT_HEALTH_OPTIONS);
   assert.equal(health.rewrites.length, 0, 'cacheBaseline below collapseMinBaseline is noise, not a collapse');
   assert.equal(health.growth.length, 1);
+  const text = renderHealth(health);
+  assert.ok(!text.includes('缓存仍命中'), `must not call a 500→0 cacheRead drop "still hitting": ${text}`);
+  assert.ok(text.includes('缓存未见塌陷'), text);
 });
 
 test('prompt tokens are the three disjoint input buckets', () => {

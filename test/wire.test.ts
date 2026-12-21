@@ -158,6 +158,17 @@ test('adviseModel: false keeps the analysis but never injects into the tool stre
   assert.equal(passthrough, downstream, 'no additionalContexts when adviseModel is off');
 });
 
+test('session/disposed also drops undelivered advisory so a disposed session cannot inject later', async () => {
+  const wired = makeCtx();
+  apply(wired.ctx as never, baseConfig);
+  for (let turn = 1; turn <= 8; turn++) emitUsage(wired.listeners, 'sess-d', turn, 500, 12_000);
+  emitUsage(wired.listeners, 'sess-d', 9, 9000, 500);
+  wired.listener('session/disposed').callback({ id: 'sess-d' });
+  const downstream = {};
+  const stale = await wired.listener('tools/post-execute').callback({ agent: { session: { id: 'sess-d' } } }, undefined, () => downstream);
+  assert.equal(stale, downstream, 'dispose must clear a pending advisory');
+});
+
 test('cache_status reads the same per-session ledger as /cache; session/disposed clears it', async () => {
   const wired = makeCtx();
   apply(wired.ctx as never, baseConfig);
