@@ -45,7 +45,7 @@ dsh 的 usage 三桶互斥（`@deepseek-ai/dsh-llm` 的 `TokenUsage` 注释原�
 
 分三档写清楚，避免"测过"和"跑过"混为一谈：
 
-1. **纯函数单测**：`analyze` / `renderHealth` 为纯函数，13 个 `node --test` 全绿；`npm run check`（typecheck + test + build）通过。含真重写、变长不误报、无缓存 provider 不冤枉、滑动基线吸收、索引稳定、压缩不误判、cacheWrite 计入 prompt 口径等回归用例。
+1. **纯函数单测 + 接线单测**：21 个 `node --test` 全绿（`test/cache-health.test.ts` 13 个 + `test/wire.test.ts` 8 个）；`npm run check`（typecheck + test + build）通过。含真重写、变长不误报、无缓存 provider 不冤枉（文案也不误称"缓存仍命中"）、滑动基线吸收、索引稳定、压缩不误判、cacheWrite 计入 prompt 口径、`session/disposed` 清理未投递提醒等回归用例。
 2. **真实数据回放（任何人可复算）**：`test/replay-corpus.json` 是从本机真实 dsh 会话日志导出的 usage 流——**39 个会话 / 206 条 `assistant/message` 记录**，只含 token 分桶与 turn/step，不含任何提示词或回复正文。`npm run replay` 在同一份数据上并排跑旧规则与三闸门规则，并断言结果：
 
    ```
@@ -55,8 +55,9 @@ dsh 的 usage 三桶互斥（`@deepseek-ai/dsh-llm` 的 `TokenUsage` 注释原�
    ```
 
    即旧规则 17 次指控里 **6 次（35%）该步缓存命中完好＝误报**，新规则把它们降级为变长，**11 次真重写一个不丢**。该脚本同时断言 `src/*.ts` 与 `tsc` 产出的 `lib/*.js` 在每个会话上结果逐字节一致。
-3. **挂载状态**：v0.1.0 的事件面（`session/event` → `tools/post-execute` 注入）在 web / plugtest profile 里实跑过，会话日志中可见其注入的提示——也正是在实跑日志里发现它会每步重复刷屏，v0.2.0 修掉了。**v0.2.0 本身尚未在运行中的 dsh 里 live mount 复验**，改动只经过 1 与 2 两级验证。
-3. **已挂载实跑复验（v0.2.0，2026-10-01）**：在运行中的 dsh `0.1.7-alpha.1`（headless profile，provider 走本地 OpenAI 兼容 relay，model `stealth/space-bunny-alpha`）里挂载并跑完 15 步会话。实测：`cache_status` 出现在真实请求的工具清单里并被模型连续调用，输出为真实流（`缓存命中率 64% · 9 步 · 判定: ✅ 前缀稳定`）；三闸门在该流上判定 2 次前缀重写（step 9/10：`cacheRead` 从基线 7,272 塌到 128、未缓存 10,032 ≈ 上一步整个 prompt 10,113），**提醒各注入一次而非每步刷屏**，去重生效；持久化后的 source kind 为 `plugin:cache-guard`。
+3. **已挂载实跑复验（v0.2.0）**：
+   - 2026-10-01，运行中的 dsh `0.1.7-alpha.1`（headless profile，provider 走本地 OpenAI 兼容 relay，model `stealth/space-bunny-alpha`）里挂载并跑完 15 步会话。实测：`cache_status` 出现在真实请求的工具清单里并被模型连续调用，输出为真实流（`缓存命中率 64% · 9 步 · 判定: ✅ 前缀稳定`）；三闸门在该流上判定 2 次前缀重写（step 9/10：`cacheRead` 从基线 7,272 塌到 128、未缓存 10,032 ≈ 上一步整个 prompt 10,113），**提醒各注入一次而非每步刷屏**，去重生效；持久化后的 source kind 为 `plugin:cache-guard`。
+   - 2026-12-21，dsh `0.2.2-rc.1` 隔离 profile 复验：`/cache` 空会话、多轮命中率/步数/判定、`cache_status` 真实工具调用、敏感参数 profile 下前缀重写提醒注入（`plugin:cache-guard` notice）、`enabled:false` 不注册命令、坏配置触发 DSH `ValidationError`，并完成 100 次基线 + 200 次玩法 A 真实调用。
 
 ## 复验时挖出的 v0.1.0 致命 bug
 

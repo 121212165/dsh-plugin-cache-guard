@@ -179,8 +179,8 @@ function growthNote(growth: Growth[]): string {
   const held = growth.filter((event) => !event.cacheCollapsed).length;
   const collapsed = growth.length - held;
   const parts: string[] = [];
-  if (held) parts.push(`${held} 步缓存仍命中（大工具结果/长粘贴，本来就该付）`);
-  if (collapsed) parts.push(`${collapsed} 步缓存塌陷但重计量远小于上一步整个 prompt（上下文被压缩/截断，或 provider 不报缓存）`);
+  if (held) parts.push(`${held} 步缓存未见塌陷（大工具结果/长粘贴，或缓存基线不足未判塌陷，本来就该付）`);
+  if (collapsed) parts.push(`${collapsed} 步缓存塌陷但重计量远小于上一步整个 prompt（上下文被压缩/截断）`);
   return `\n另有 ${growth.length} 步未缓存变大但未达重写判定：${parts.join('；')}，未计入浪费。`;
 }
 
